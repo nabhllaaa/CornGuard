@@ -2,21 +2,22 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+
+import '../models/disease_info.dart';
 import '../services/api_services.dart';
+import '../theme/app_theme.dart';
 import '../widgets/recommendation_view.dart';
+import '../widgets/cornguard_logo.dart';
 
 class ResultScreen extends StatefulWidget {
   final XFile image;
 
-  const ResultScreen({
-    super.key,
-    required this.image,
-  });
+  const ResultScreen({super.key, required this.image});
 
-  static const Color cream = Color(0xFFF7F3E9);
-  static const Color green = Color(0xFF6B8E5A);
-  static const Color darkGreen = Color(0xFF36543A);
-  static const Color brown = Color(0xFF5A4635);
+  static const Color cream = AppColors.background;
+  static const Color green = AppColors.green;
+  static const Color darkGreen = AppColors.greenDark;
+  static const Color brown = AppColors.inkSoft;
 
   @override
   State<ResultScreen> createState() => _ResultScreenState();
@@ -26,6 +27,10 @@ class _ResultScreenState extends State<ResultScreen> {
   Map<String, dynamic>? result;
   bool isLoading = true;
   String? errorMessage;
+
+  void _goHome() {
+    Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+  }
 
   @override
   void initState() {
@@ -81,6 +86,18 @@ class _ResultScreenState extends State<ResultScreen> {
     return 'Belum ada rekomendasi penanganan khusus untuk hasil ini.';
   }
 
+  Color _toneFor(String? label) {
+    return DiseaseInfo.of(label ?? '').color;
+  }
+
+  String _statusFor(String? label) {
+    final value = DiseaseInfo.bucket(label ?? '').toLowerCase();
+    if (value == 'healthy') return 'Tanaman sehat';
+    if (value == 'anomali') return 'Perlu foto ulang';
+    if (value == 'bulai') return 'Perlu tindakan segera';
+    return 'Perlu penanganan';
+  }
+
   // Helper untuk memilih gambar Bounding Box (Network) atau Foto Mentah (Memory)
   Widget _buildSampleImage() {
     final String? processedImageUrl = result?['image_url']?.toString();
@@ -89,6 +106,7 @@ class _ResultScreenState extends State<ResultScreen> {
       return Image.network(
         processedImageUrl,
         fit: BoxFit.contain,
+        width: double.infinity,
         errorBuilder: (context, error, stackTrace) {
           return _buildLocalImage();
         },
@@ -106,9 +124,7 @@ class _ResultScreenState extends State<ResultScreen> {
           return const Padding(
             padding: EdgeInsets.all(40.0),
             child: Center(
-              child: CircularProgressIndicator(
-                color: ResultScreen.green,
-              ),
+              child: CircularProgressIndicator(color: ResultScreen.green),
             ),
           );
         }
@@ -116,15 +132,14 @@ class _ResultScreenState extends State<ResultScreen> {
         if (snapshot.hasError || !snapshot.hasData) {
           return const Padding(
             padding: EdgeInsets.all(20.0),
-            child: Center(
-              child: Text('Foto tidak dapat ditampilkan.'),
-            ),
+            child: Center(child: Text('Foto tidak dapat ditampilkan.')),
           );
         }
 
         return Image.memory(
           snapshot.data!,
           fit: BoxFit.contain,
+          width: double.infinity,
         );
       },
     );
@@ -136,6 +151,7 @@ class _ResultScreenState extends State<ResultScreen> {
     final confidence = _confidence();
     final recommendationText = _recommendationText();
     final hasResult = result != null && penyakit != null;
+    final resultTone = _toneFor(penyakit);
 
     return Scaffold(
       backgroundColor: ResultScreen.cream,
@@ -149,7 +165,8 @@ class _ResultScreenState extends State<ResultScreen> {
         ),
         title: const Row(
           children: [
-            Text('🌽 ', style: TextStyle(fontSize: 24)),
+            CornGuardLogo(size: 30),
+            SizedBox(width: 8),
             Text(
               'CornGuard',
               style: TextStyle(
@@ -178,7 +195,7 @@ class _ResultScreenState extends State<ResultScreen> {
               'Hasil Deteksi',
               style: TextStyle(
                 color: ResultScreen.darkGreen,
-                fontSize: 28,
+                fontSize: 24,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -195,7 +212,7 @@ class _ResultScreenState extends State<ResultScreen> {
                     borderRadius: BorderRadius.circular(14),
                     child: Container(
                       width: double.infinity,
-                      color: const Color(0xFFE7EBDD),
+                      color: Colors.white,
                       child: _buildSampleImage(),
                     ),
                   ),
@@ -229,8 +246,37 @@ class _ResultScreenState extends State<ResultScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const _Label('HASIL IDENTIFIKASI'),
-                  const SizedBox(height: 14),
+                  if (hasResult) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Expanded(child: _Label('HASIL IDENTIFIKASI')),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: resultTone.withValues(alpha: 0.08),
+                            border: Border.all(
+                              color: resultTone.withValues(alpha: 0.24),
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            _statusFor(penyakit),
+                            style: TextStyle(
+                              color: resultTone,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ] else
+                    const _Label('HASIL IDENTIFIKASI'),
+                  const SizedBox(height: 12),
                   if (isLoading) ...[
                     const Center(
                       child: Padding(
@@ -263,7 +309,7 @@ class _ResultScreenState extends State<ResultScreen> {
                       'Deteksi Belum Berhasil',
                       style: TextStyle(
                         color: ResultScreen.darkGreen,
-                        fontSize: 19,
+                        fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -284,47 +330,45 @@ class _ResultScreenState extends State<ResultScreen> {
                     ),
                   ] else if (hasResult) ...[
                     Text(
-                      penyakit,
+                      DiseaseInfo.of(penyakit).name,
                       style: const TextStyle(
                         color: ResultScreen.darkGreen,
-                        fontSize: 24,
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Tingkat keyakinan model',
-                      style: TextStyle(
-                        color: ResultScreen.brown,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 9),
+                    const SizedBox(height: 10),
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: LinearProgressIndicator(
-                              value: confidence == null ? 0 : confidence / 100,
-                              minHeight: 10,
-                              backgroundColor: const Color(0xFFE5E9DE),
-                              color: ResultScreen.green,
-                            ),
+                        const Text(
+                          'Tingkat keyakinan model',
+                          style: TextStyle(
+                            color: ResultScreen.brown,
+                            fontSize: 13,
                           ),
                         ),
-                        const SizedBox(width: 12),
                         Text(
                           confidence == null
                               ? 'Tidak tersedia'
                               : '${confidence.toStringAsFixed(1)}%',
-                          style: const TextStyle(
-                            color: ResultScreen.green,
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
+                          style: TextStyle(
+                            color: resultTone,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: LinearProgressIndicator(
+                        value: confidence == null ? 0 : confidence / 100,
+                        minHeight: 10,
+                        backgroundColor: const Color(0xFFEAEFE4),
+                        color: resultTone,
+                      ),
                     ),
                   ],
                 ],
@@ -344,7 +388,9 @@ class _ResultScreenState extends State<ResultScreen> {
             if (isLoading || errorMessage != null)
               _card(
                 child: Text(
-                  isLoading ? 'Menunggu hasil diagnosis...' : 'Rekomendasi belum tersedia.',
+                  isLoading
+                      ? 'Menunggu hasil diagnosis...'
+                      : 'Rekomendasi belum tersedia.',
                   style: const TextStyle(
                     color: ResultScreen.brown,
                     fontSize: 16,
@@ -355,26 +401,57 @@ class _ResultScreenState extends State<ResultScreen> {
             else
               RecommendationView(
                 text: recommendationText,
-                isHealthy: (penyakit ?? '').toLowerCase() == 'healthy',
+                isHealthy: DiseaseInfo.bucket(penyakit ?? '') == 'Healthy',
               ),
 
             const SizedBox(height: 22),
 
-            OutlinedButton.icon(
+            FilledButton.icon(
               onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.refresh),
-              label: const Text('Ganti Foto / Deteksi Lagi'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: ResultScreen.green,
-                side: const BorderSide(color: ResultScreen.green),
-                padding: const EdgeInsets.symmetric(vertical: 15),
+              icon: const Icon(Icons.add_a_photo_outlined),
+              label: const Text('Periksa foto lain'),
+              style: FilledButton.styleFrom(
+                backgroundColor: ResultScreen.green,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(54),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                 ),
               ),
             ),
+            const SizedBox(height: 8),
           ],
         ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: 1,
+        onDestinationSelected: (index) {
+          if (index == 0) _goHome();
+          if (index == 1) Navigator.pop(context);
+          if (index == 2) {
+            Navigator.pushNamedAndRemoveUntil(
+              context,
+              '/history',
+              (route) => route.isFirst,
+            );
+          }
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Beranda',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.photo_camera_outlined),
+            selectedIcon: Icon(Icons.photo_camera_rounded),
+            label: 'Diagnosis',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history_rounded),
+            label: 'Riwayat',
+          ),
+        ],
       ),
     );
   }
@@ -385,8 +462,8 @@ class _ResultScreenState extends State<ResultScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE9E4D8)),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFDCE3D2)),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0A514638),

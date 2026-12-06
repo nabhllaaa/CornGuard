@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:cornguard_mobile/screens/register_screen.dart';
 import 'package:cornguard_mobile/services/api_services.dart';
+import 'package:cornguard_mobile/theme/app_theme.dart';
+import 'package:cornguard_mobile/widgets/cornguard_logo.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
-  static const Color primaryGreen = Color(0xFF176B45);
-  static const Color lightGreen = Color(0xFFEAF3E8);
-  static const Color backgroundColor = Color(0xFFF5F7F0);
+  static const Color primaryGreen = AppColors.green;
+  static const Color lightGreen = AppColors.greenSoft;
+  static const Color backgroundColor = AppColors.background;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -80,26 +82,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   // Logo CornGuard
                   Center(
-                    child: Container(
-                      width: compact ? 76 : 100,
-                      height: compact ? 76 : 100,
-                      decoration: BoxDecoration(
-                        color: primaryGreen,
-                        borderRadius: BorderRadius.circular(compact ? 24 : 30),
-                        boxShadow: [
-                          BoxShadow(
-                            color: primaryGreen.withValues(alpha: 0.18),
-                            blurRadius: 24,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        Icons.eco_rounded,
-                        color: Colors.white,
-                        size: compact ? 44 : 58,
-                      ),
-                    ),
+                    child: CornGuardLogo(size: compact ? 76 : 100),
                   ),
 
                   const SizedBox(height: 20),
@@ -108,7 +91,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     'CornGuard',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 32,
+                      fontSize: 28,
                       fontWeight: FontWeight.bold,
                       color: primaryGreen,
                       letterSpacing: 0.5,
@@ -148,7 +131,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const Text(
                           'Selamat Datang!',
                           style: TextStyle(
-                            fontSize: 24,
+                            fontSize: 21,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF1E293B),
                           ),

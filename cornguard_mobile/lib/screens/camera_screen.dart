@@ -1,8 +1,8 @@
-
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:cornguard_mobile/theme/app_theme.dart';
 
 import 'result_screen.dart';
 
@@ -17,9 +17,16 @@ class _CameraScreenState extends State<CameraScreen> {
   final ImagePicker _imagePicker = ImagePicker();
 
   // Aturan foto yang diterima aplikasi.
-  static const List<String> _allowedExtensions = ['jpg', 'jpeg', 'png'];
-  static const int _maxFileBytes = 10 * 1024 * 1024; // 10 MB, sama dengan backend
-  static const String _formatHint = 'Format JPG, JPEG, atau PNG • Maks. 10 MB';
+  static const List<String> _allowedExtensions = [
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+  ];
+  static const int _maxFileBytes =
+      10 * 1024 * 1024; // 10 MB, sama dengan backend
+  static const String _formatHint =
+      'Format JPG, JPEG, PNG, atau WEBP • Maks. 10 MB';
 
   XFile? _selectedImage;
   Uint8List? _selectedImageBytes;
@@ -35,30 +42,30 @@ class _CameraScreenState extends State<CameraScreen> {
     try {
       final XFile? image = await _imagePicker.pickImage(
         source: source,
-        imageQuality: 85,
-        maxWidth: 1600,
-        maxHeight: 1600,
       );
 
       if (!mounted) return;
 
       if (image != null) {
-        final bytes = await image.readAsBytes();
-
-        if (!mounted) return;
-
         if (!_isAllowedFormat(image)) {
-          _showMessage('Format foto tidak didukung. Gunakan JPG, JPEG, atau PNG.');
-          return;
-        }
-
-        if (bytes.length > _maxFileBytes) {
           _showMessage(
-            'Ukuran foto ${_formatSize(bytes.length)} melebihi batas 10 MB. '
-            'Pilih foto yang lebih kecil.',
+            'Format foto tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.',
           );
           return;
         }
+
+        final fileSizeInBytes = await image.length();
+
+        if (!mounted) return;
+
+        if (fileSizeInBytes > _maxFileBytes) {
+          await _showFileTooLargeDialog(fileSizeInBytes);
+          return;
+        }
+
+        final bytes = await image.readAsBytes();
+
+        if (!mounted) return;
 
         setState(() {
           _selectedImage = image;
@@ -69,9 +76,7 @@ class _CameraScreenState extends State<CameraScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Tidak dapat mengambil foto: $error'),
-        ),
+        SnackBar(content: Text('Tidak dapat mengambil foto: $error')),
       );
     } finally {
       if (mounted) {
@@ -86,7 +91,8 @@ class _CameraScreenState extends State<CameraScreen> {
     final name = file.name.toLowerCase();
     final mime = (file.mimeType ?? '').toLowerCase();
     final byExtension = _allowedExtensions.any((e) => name.endsWith('.$e'));
-    final byMime = mime == 'image/jpeg' || mime == 'image/png';
+    final byMime =
+        mime == 'image/jpeg' || mime == 'image/png' || mime == 'image/webp';
     return byExtension || byMime;
   }
 
@@ -96,8 +102,72 @@ class _CameraScreenState extends State<CameraScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _showFileTooLargeDialog(int fileSizeInBytes) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: AppColors.line),
+        ),
+        icon: Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(
+            color: AppColors.greenSoft,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Icon(
+            Icons.photo_size_select_large_outlined,
+            color: AppColors.green,
+            size: 30,
+          ),
+        ),
+        title: const Text(
+          'Ukuran foto terlalu besar',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.ink,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        content: Text(
+          'Ukuran foto ${_formatSize(fileSizeInBytes)} melebihi batas 10 MB. '
+          'Pilih foto yang lebih kecil.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: AppColors.inkSoft,
+            fontSize: 14,
+            height: 1.5,
+          ),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.green,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(132, 46),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Mengerti'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -111,9 +181,7 @@ class _CameraScreenState extends State<CameraScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => ResultScreen(
-          image: _selectedImage!,
-        ),
+        builder: (context) => ResultScreen(image: _selectedImage!),
       ),
     );
   }
@@ -121,22 +189,37 @@ class _CameraScreenState extends State<CameraScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F0),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Diagnosis tanaman'),
-        backgroundColor: const Color(0xFFF4F6F0),
-        foregroundColor: const Color(0xFF1E293B),
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.ink,
         elevation: 0,
       ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const Text(
+                'Foto daun jagung untuk memeriksa kondisinya.',
+                style: TextStyle(
+                  color: AppColors.inkSoft,
+                  fontSize: 14,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 12),
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  decoration: _selectedImageBytes == null
+                      ? BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: AppColors.line),
+                        )
+                      : null,
                   child: _selectedImageBytes == null
                       ? Container(
                           color: Colors.white,
@@ -150,9 +233,7 @@ class _CameraScreenState extends State<CameraScreen> {
                               ),
                               SizedBox(height: 12),
                               Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                ),
+                                padding: EdgeInsets.symmetric(horizontal: 20),
                                 child: Text(
                                   'Ambil foto daun jagung atau pilih dari galeri',
                                   textAlign: TextAlign.center,
@@ -163,7 +244,12 @@ class _CameraScreenState extends State<CameraScreen> {
                                 ),
                               ),
                               Padding(
-                                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  16,
+                                  20,
+                                  0,
+                                ),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 14,
@@ -199,16 +285,19 @@ class _CameraScreenState extends State<CameraScreen> {
                             ],
                           ),
                         )
-                      : Image.memory(
-                          _selectedImageBytes!,
-                          fit: BoxFit.contain,
-                          errorBuilder: (context, error, stackTrace) {
-                            return const Center(
-                              child: Text(
-                                'Foto tidak dapat ditampilkan',
-                              ),
-                            );
-                          },
+                      : Center(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: Image.memory(
+                              _selectedImageBytes!,
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) {
+                                return const Center(
+                                  child: Text('Foto tidak dapat ditampilkan'),
+                                );
+                              },
+                            ),
+                          ),
                         ),
                 ),
               ),
@@ -237,12 +326,8 @@ class _CameraScreenState extends State<CameraScreen> {
                 label: const Text('Pilih dari galeri'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFF0F7A4D),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 14,
-                  ),
-                  side: const BorderSide(
-                    color: Color(0xFF0F7A4D),
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  side: const BorderSide(color: Color(0xFF0F7A4D)),
                 ),
               ),
 
@@ -251,27 +336,21 @@ class _CameraScreenState extends State<CameraScreen> {
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF0F7A4D),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 14,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 onPressed: _isPickingImage
                     ? null
                     : () => _pickImage(ImageSource.camera),
                 icon: const Icon(Icons.camera_alt_outlined),
                 label: Text(
-                  _selectedImage == null
-                      ? 'Ambil foto'
-                      : 'Ambil ulang',
+                  _selectedImage == null ? 'Ambil foto' : 'Ambil ulang',
                 ),
               ),
 
               if (_isPickingImage) ...[
                 const SizedBox(height: 16),
                 const Center(
-                  child: CircularProgressIndicator(
-                    color: Color(0xFF0F7A4D),
-                  ),
+                  child: CircularProgressIndicator(color: Color(0xFF0F7A4D)),
                 ),
               ],
 
@@ -280,11 +359,10 @@ class _CameraScreenState extends State<CameraScreen> {
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF0F7A4D),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 14,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                onPressed: _selectedImage == null ||
+                onPressed:
+                    _selectedImage == null ||
                         _selectedImageBytes == null ||
                         _isPickingImage
                     ? null

@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:cornguard_mobile/services/api_services.dart';
+import 'package:cornguard_mobile/theme/app_theme.dart';
+import 'package:cornguard_mobile/widgets/cornguard_logo.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
-  static const Color primaryGreen = Color(0xFF176B45);
-  static const Color lightGreen = Color(0xFFEAF3E8);
-  static const Color backgroundColor = Color(0xFFF5F7F0);
+  static const Color primaryGreen = AppColors.green;
+  static const Color lightGreen = AppColors.greenSoft;
+  static const Color backgroundColor = AppColors.background;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -96,26 +98,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                   // Header Logo
                   Center(
-                    child: Container(
-                      width: compact ? 64 : 80,
-                      height: compact ? 64 : 80,
-                      decoration: BoxDecoration(
-                        color: primaryGreen,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: primaryGreen.withValues(alpha: 0.18),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        Icons.person_add_alt_1_rounded,
-                        color: Colors.white,
-                        size: compact ? 36 : 44,
-                      ),
-                    ),
+                    child: CornGuardLogo(size: compact ? 64 : 80),
                   ),
 
                   const SizedBox(height: 16),
@@ -124,7 +107,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     'Daftar Akun Baru',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 28,
+                      fontSize: 24,
                       fontWeight: FontWeight.bold,
                       color: primaryGreen,
                       letterSpacing: 0.5,

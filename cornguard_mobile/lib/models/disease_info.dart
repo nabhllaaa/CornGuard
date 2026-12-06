@@ -8,18 +8,48 @@ class DiseaseInfo {
   final IconData icon;
   const DiseaseInfo(this.label, this.name, this.color, this.icon);
 
-  static const healthy = DiseaseInfo('Healthy', 'Daun Sehat', Color(0xFF2E7D32), Icons.check_circle);
-  static const rust = DiseaseInfo('Common_Rust', 'Karat Daun', Color(0xFFE65100), Icons.warning_amber_rounded);
-  static const blight = DiseaseInfo('Blight', 'Hawar Daun', Color(0xFFB71C1C), Icons.warning_amber_rounded);
-  static const grayLeafSpot = DiseaseInfo('Gray_Leaf_Spot', 'Bercak Daun Abu-abu', Color(0xFF546E7A), Icons.warning_amber_rounded);
-  static const bulai = DiseaseInfo('Bulai', 'Bulai', Color(0xFF6A1B9A), Icons.warning_amber_rounded);
+  static const healthy = DiseaseInfo(
+    'Healthy', 'Healthy / Daun sehat', Color(0xFF2E7D32), Icons.check_circle,
+  );
+  static const rust = DiseaseInfo(
+    'Common Rust', 'Common Rust / Karat daun', Color(0xFFE65100), Icons.warning_amber_rounded,
+  );
+  static const blight = DiseaseInfo(
+    'Blight', 'Blight / Hawar daun', Color(0xFFB71C1C), Icons.warning_amber_rounded,
+  );
+  static const grayLeafSpot = DiseaseInfo(
+    'Gray Leaf Spot', 'Gray Leaf Spot / Bercak daun abu-abu', Color(0xFF546E7A), Icons.warning_amber_rounded,
+  );
+  static const bulai = DiseaseInfo(
+    'Bulai', 'Downy Mildew / Bulai', Color(0xFF6A1B9A), Icons.warning_amber_rounded,
+  );
+  static const anomali = DiseaseInfo(
+    'Anomali', 'Anomali', Color(0xFF64748B), Icons.help_outline,
+  );
 
   /// Urutan tampil pada filter.
-  static const all = [healthy, rust, blight, grayLeafSpot, bulai];
+  static const all = [healthy, rust, blight, grayLeafSpot, bulai, anomali];
+
+  static String _normalize(String label) => label
+      .trim()
+      .toLowerCase()
+      .replaceAll('_', ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
+
+  static String bucket(String label) {
+    final normalized = _normalize(label);
+    if (normalized == 'downy mildew') return bulai.label;
+    for (final d in all) {
+      if (_normalize(d.label) == normalized) return d.label;
+    }
+    return anomali.label;
+  }
 
   static DiseaseInfo of(String label) {
+    final normalized = _normalize(label);
+    if (normalized == 'downy mildew') return bulai;
     for (final d in all) {
-      if (d.label.toLowerCase() == label.toLowerCase()) return d;
+      if (_normalize(d.label) == normalized) return d;
     }
     return DiseaseInfo(label, label, const Color(0xFF64748B), Icons.help_outline);
   }

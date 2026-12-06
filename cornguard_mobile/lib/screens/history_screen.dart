@@ -13,12 +13,16 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
-  static const _primary = Color(0xFF0F7A4D);
-  static const _bg = Color(0xFFF4F6F0);
-  static const _line = Color(0xFFE2E8F0);
-  static const _text = Color(0xFF1E293B);
-  static const _text2 = Color(0xFF64748B);
-  static const _soft = Color(0xFFE6F4EA);
+  static const _primary = Color(0xFF1B5E3A);
+  static const _bg = Color(0xFFF6F7F2);
+  static const _line = Color(0xFFDCE3D2);
+  static const _text = Color(0xFF142218);
+  static const _text2 = Color(0xFF56695A);
+  static const _soft = Color(0xFFEAF1E6);
+  static const _monthShort = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  ];
 
   final _searchCtrl = TextEditingController();
   List<HistoryEntry> _all = [];
@@ -52,7 +56,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
       if (!mounted) return;
 
       final items = rawList
-          .map((item) => HistoryEntry.fromHistory(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) => HistoryEntry.fromHistory(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
           .toList();
 
       setState(() {
@@ -68,20 +76,33 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  bool get _hasFilter => _query.trim().isNotEmpty || _selected.isNotEmpty || _range != null;
+  bool get _hasFilter =>
+      _query.trim().isNotEmpty || _selected.isNotEmpty || _range != null;
 
   List<HistoryEntry> get _filtered {
     final q = _query.trim().toLowerCase();
     return _all.where((e) {
-      if (_selected.isNotEmpty && !_selected.contains(e.disease)) return false;
+      if (_selected.isNotEmpty &&
+          !_selected.contains(DiseaseInfo.bucket(e.disease)))
+        return false;
       if (_range != null) {
-        final start = DateTime(_range!.start.year, _range!.start.month, _range!.start.day);
-        final end = DateTime(_range!.end.year, _range!.end.month, _range!.end.day, 23, 59, 59);
-        if (e.createdAt.isBefore(start) || e.createdAt.isAfter(end)) return false;
+        final start = DateTime(
+          _range!.start.year,
+          _range!.start.month,
+          _range!.start.day,
+        );
+        final end = DateTime(
+          _range!.end.year,
+          _range!.end.month,
+          _range!.end.day + 1,
+        );
+        if (e.createdAt.isBefore(start) || !e.createdAt.isBefore(end))
+          return false;
       }
       if (q.isNotEmpty) {
         final info = DiseaseInfo.of(e.disease);
-        final hay = '${info.name} ${e.disease} ${formatTanggalJam(e.createdAt)}'.toLowerCase();
+        final hay = '${info.name} ${e.disease} ${formatTanggalJam(e.createdAt)}'
+            .toLowerCase();
         if (!hay.contains(q)) return false;
       }
       return true;
@@ -97,17 +118,235 @@ class _HistoryScreenState extends State<HistoryScreen> {
     });
   }
 
+  void _selectNavigationTab(int index) {
+    if (index == 0) {
+      Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+    } else if (index == 1) {
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        '/camera',
+        (route) => route.isFirst,
+      );
+    } else {
+      _loadFromBackend();
+    }
+  }
+
   Future<void> _pickRange() async {
     final now = DateTime.now();
-    final picked = await showDateRangePicker(
+    final today = DateTime(now.year, now.month, now.day);
+    final earliest = DateTime(now.year - 2);
+
+    await showDialog<void>(
       context: context,
-      firstDate: DateTime(now.year - 2),
-      lastDate: now,
-      initialDateRange: _range,
-      helpText: 'Pilih rentang tanggal',
-      saveText: 'Terapkan',
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        DateTime? start = _range?.start;
+        DateTime? end = _range?.end;
+
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            void applyRange(DateTime first, DateTime last) {
+              setState(() => _range = DateTimeRange(start: first, end: last));
+              Navigator.pop(dialogContext);
+            }
+
+            Future<void> chooseStart() async {
+              final picked = await showDatePicker(
+                context: dialogContext,
+                initialDate: start ?? end ?? today,
+                firstDate: earliest,
+                lastDate: now,
+                helpText: 'Pilih tanggal mulai',
+                cancelText: 'Batal',
+                confirmText: 'Pilih',
+              );
+              if (picked == null) return;
+              setDialogState(() {
+                start = DateTime(picked.year, picked.month, picked.day);
+                if (end != null && start!.isAfter(end!)) end = start;
+              });
+            }
+
+            Future<void> chooseEnd() async {
+              final picked = await showDatePicker(
+                context: dialogContext,
+                initialDate: end ?? start ?? today,
+                firstDate: earliest,
+                lastDate: now,
+                helpText: 'Pilih tanggal akhir',
+                cancelText: 'Batal',
+                confirmText: 'Pilih',
+              );
+              if (picked == null) return;
+              setDialogState(() {
+                end = DateTime(picked.year, picked.month, picked.day);
+                if (start != null && end!.isBefore(start!)) start = end;
+              });
+            }
+
+            Widget preset(String label, DateTime first, DateTime last) {
+              return ActionChip(
+                label: Text(label),
+                onPressed: () => applyRange(first, last),
+                backgroundColor: _soft,
+                side: BorderSide.none,
+                labelStyle: const TextStyle(
+                  color: _primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              );
+            }
+
+            return Dialog(
+              backgroundColor: _bg,
+              surfaceTintColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 24,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: const BorderSide(color: _line),
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 420,
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.86,
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Filter tanggal',
+                            style: TextStyle(
+                              color: _text,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Tutup',
+                          onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Pilih periode cepat atau tentukan tanggal sendiri.',
+                      style: TextStyle(color: _text2, fontSize: 14),
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        preset('Hari ini', today, today),
+                        preset('7 hari terakhir', today.subtract(const Duration(days: 6)), today),
+                        preset('30 hari terakhir', today.subtract(const Duration(days: 29)), today),
+                        preset('Bulan ini', DateTime(today.year, today.month), today),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    const Divider(height: 1, color: _line),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _dateChoice(
+                            label: 'DARI',
+                            value: start == null ? 'Pilih tanggal' : formatTanggal(start!),
+                            onTap: chooseStart,
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 10),
+                          child: Icon(Icons.arrow_forward, size: 18, color: _text2),
+                        ),
+                        Expanded(
+                          child: _dateChoice(
+                            label: 'SAMPAI',
+                            value: end == null ? 'Pilih tanggal' : formatTanggal(end!),
+                            onTap: chooseEnd,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        if (_range != null)
+                          TextButton(
+                            onPressed: () {
+                              setState(() => _range = null);
+                              Navigator.pop(dialogContext);
+                            },
+                            child: const Text('Hapus filter'),
+                          ),
+                        const Spacer(),
+                        FilledButton.icon(
+                          onPressed: start == null || end == null
+                              ? null
+                              : () => applyRange(start!, end!),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                          ),
+                          icon: const Icon(Icons.check, size: 18),
+                          label: const Text('Terapkan'),
+                        ),
+                      ],
+                    ),
+                  ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
-    if (picked != null) setState(() => _range = picked);
+  }
+
+  Widget _dateChoice({
+    required String label,
+    required String value,
+    required VoidCallback onTap,
+  }) {
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        foregroundColor: _text,
+        side: const BorderSide(color: _line),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        backgroundColor: Colors.white,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(color: _text2, fontSize: 10, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 5),
+          Row(
+            children: [
+              const Icon(Icons.calendar_today_outlined, size: 15, color: _primary),
+              const SizedBox(width: 6),
+              Expanded(child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -120,7 +359,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
         foregroundColor: _text,
         surfaceTintColor: _bg,
         elevation: 0,
-        title: const Text('Riwayat Deteksi', style: TextStyle(fontWeight: FontWeight.bold, color: _text)),
+        title: const Text(
+          'Riwayat Deteksi',
+          style: TextStyle(fontWeight: FontWeight.bold, color: _text),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -132,18 +374,40 @@ class _HistoryScreenState extends State<HistoryScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: _primary))
           : _errorMessage != null
-              ? _buildErrorView()
-              : Column(children: [
-                  _buildSearch(),
-                  _buildFilters(),
-                  Expanded(
-                    child: _all.isEmpty
-                        ? _emptyAll()
-                        : items.isEmpty
-                            ? _emptyFilter()
-                            : _buildList(items),
-                  ),
-                ]),
+          ? _buildErrorView()
+          : Column(
+              children: [
+                _buildSearch(),
+                _buildFilters(),
+                Expanded(
+                  child: _all.isEmpty
+                      ? _emptyAll()
+                      : items.isEmpty
+                      ? _emptyFilter()
+                      : _buildList(items),
+                ),
+              ],
+            ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: 2,
+        onDestinationSelected: _selectNavigationTab,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Beranda',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.photo_camera_outlined),
+            selectedIcon: Icon(Icons.photo_camera_rounded),
+            label: 'Diagnosis',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history_rounded),
+            label: 'Riwayat',
+          ),
+        ],
+      ),
     );
   }
 
@@ -158,11 +422,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
             const SizedBox(height: 12),
             const Text(
               'Gagal Memuat Riwayat',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _text),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: _text,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
-              _errorMessage ?? 'Terjadi kesalahan saat mengambil data dari server.',
+              _errorMessage ??
+                  'Terjadi kesalahan saat mengambil data dari server.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: _text2, fontSize: 15),
             ),
@@ -201,9 +470,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
           filled: true,
           fillColor: Colors.white,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: _line)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: _line)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: _primary, width: 1.5)),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(24),
+            borderSide: const BorderSide(color: _line),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(24),
+            borderSide: const BorderSide(color: _line),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(24),
+            borderSide: const BorderSide(color: _primary, width: 1.5),
+          ),
         ),
       ),
     );
@@ -218,7 +496,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
         children: [
           ActionChip(
             avatar: const Icon(Icons.date_range, size: 18),
-            label: Text(_range == null ? 'Tanggal' : '${formatTanggal(_range!.start)} - ${formatTanggal(_range!.end)}'),
+            label: Text(
+              _range == null
+                  ? 'Filter tanggal'
+                  : '${_duaTanggal(_range!.start)} – ${_duaTanggal(_range!.end)}',
+            ),
             backgroundColor: _range == null ? Colors.white : _soft,
             onPressed: _pickRange,
           ),
@@ -242,13 +524,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 selectedColor: _soft,
                 backgroundColor: Colors.white,
                 showCheckmark: false,
-                onSelected: (v) => setState(() => v ? _selected.add(d.label) : _selected.remove(d.label)),
+                onSelected: (v) => setState(
+                  () => v ? _selected.add(d.label) : _selected.remove(d.label),
+                ),
               ),
             ),
         ],
       ),
     );
   }
+
+  String _duaTanggal(DateTime date) =>
+      '${date.day} ${_monthShort[date.month - 1]}';
 
   Widget _buildList(List<HistoryEntry> items) {
     return RefreshIndicator(
@@ -267,48 +554,61 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final info = DiseaseInfo.of(e.disease);
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         onTap: () => _showDetail(e),
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey.shade200),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _line),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x07142218),
+                blurRadius: 12,
+                offset: Offset(0, 3),
+              ),
+            ],
           ),
           child: Row(
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  color: _soft,
-                  borderRadius: BorderRadius.circular(12),
+                  color: info.color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(info.icon, color: info.color, size: 26),
+                child: Icon(info.icon, color: info.color, size: 23),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       formatTanggalJam(e.createdAt),
-                      style: const TextStyle(fontSize: 13, color: Colors.grey),
+                      style: const TextStyle(fontSize: 12, color: _text2),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
                       info.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 17,
+                        fontSize: 15,
                         fontWeight: FontWeight.bold,
                         color: _text,
+                        height: 1.2,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 5),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: _soft,
                         borderRadius: BorderRadius.circular(12),
@@ -317,7 +617,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         'Kepercayaan: ${formatPersen(e.confidence)}',
                         style: const TextStyle(
                           color: _primary,
-                          fontSize: 13,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -325,7 +625,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: _text2),
+              const Icon(Icons.chevron_right_rounded, color: _text2),
             ],
           ),
         ),
@@ -344,7 +644,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
             const SizedBox(height: 12),
             const Text(
               'Belum ada pemeriksaan',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _text),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: _text,
+              ),
             ),
             const SizedBox(height: 4),
             const Text(
@@ -373,12 +677,26 @@ class _HistoryScreenState extends State<HistoryScreen> {
           children: [
             const Icon(Icons.search_off, size: 64, color: Color(0xFF9AA598)),
             const SizedBox(height: 12),
-            const Text('Tidak ada hasil', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _text)),
+            const Text(
+              'Tidak ada hasil',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: _text,
+              ),
+            ),
             const SizedBox(height: 4),
-            const Text('Coba ubah kata kunci atau filter.', textAlign: TextAlign.center, style: TextStyle(color: _text2)),
+            const Text(
+              'Coba ubah kata kunci atau filter.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _text2),
+            ),
             if (_hasFilter) ...[
               const SizedBox(height: 16),
-              OutlinedButton(onPressed: _resetFilter, child: const Text('Reset filter')),
+              OutlinedButton(
+                onPressed: _resetFilter,
+                child: const Text('Reset filter'),
+              ),
             ],
           ],
         ),
@@ -388,42 +706,130 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   void _showDetail(HistoryEntry e) {
     final info = DiseaseInfo.of(e.disease);
-    showModalBottomSheet(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
+      barrierDismissible: true,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: _line),
+        ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(22),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(info.icon, color: info.color, size: 28),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      info.name,
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: info.color),
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: info.color.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(16),
                     ),
+                    child: Icon(info.icon, color: info.color, size: 25),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Detail diagnosis',
+                      style: TextStyle(
+                        color: _text,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tutup',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.pop(dialogContext),
+                    icon: const Icon(Icons.close_rounded),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 18),
               Text(
-                'Waktu: ${formatTanggalJam(e.createdAt)}  |  Tingkat Keyakinan: ${formatPersen(e.confidence)}',
-                style: const TextStyle(color: _text2, fontSize: 14),
+                info.name,
+                style: TextStyle(
+                  color: info.color,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  height: 1.2,
+                ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _bg,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'WAKTU PEMERIKSAAN',
+                      style: TextStyle(
+                        color: _text2,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      formatTanggalJam(e.createdAt),
+                      style: const TextStyle(
+                        color: _text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Tingkat keyakinan',
+                          style: TextStyle(color: _text2, fontSize: 13),
+                        ),
+                        Text(
+                          formatPersen(e.confidence),
+                          style: TextStyle(
+                            color: info.color,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: e.confidence.clamp(0, 1).toDouble(),
+                        minHeight: 8,
+                        backgroundColor: Colors.white,
+                        color: info.color,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: _primary),
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Tutup'),
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('Tutup detail'),
                 ),
               ),
             ],

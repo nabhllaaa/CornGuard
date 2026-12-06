@@ -31,7 +31,7 @@ def _read_image(request):
     if uploaded.size == 0:
         return fail("File gambar kosong.", status.HTTP_400_BAD_REQUEST)
     if uploaded.size > MAX_IMAGE_BYTES:
-        return fail("Ukuran gambar maksimal 10 MB.", status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
+        return fail("Ukuran gambar maksimal 10 MB.", status.HTTP_400_BAD_REQUEST)
 
     buffer = np.frombuffer(uploaded.read(), dtype=np.uint8)
     image = cv2.imdecode(buffer, cv2.IMREAD_COLOR)
@@ -72,7 +72,7 @@ def diagnose_image(request):
     if uploaded.size > MAX_IMAGE_BYTES:
         return Response(
             {"success": False, "message": "Ukuran gambar maksimal 10 MB."},
-            status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status=status.HTTP_400_BAD_REQUEST,
         )
 
     try:

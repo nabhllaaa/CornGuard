@@ -5,6 +5,9 @@ import 'package:cornguard_mobile/theme/app_theme.dart';
 /// langkah tindakan di atas (bernomor), keterangan tambahan dilipat di bawah.
 /// Isi teks TIDAK diubah, hanya dipecah per label ("Penyebab:", "Ciri-ciri:", dst).
 class RecommendationView extends StatelessWidget {
+  static const double _bodyFontSize = 15;
+  static const double _sectionTitleFontSize = 16;
+
   final String text;
   final bool isHealthy;
 
@@ -19,7 +22,11 @@ class RecommendationView extends StatelessWidget {
       return _box(
         child: SelectableText(
           text,
-          style: const TextStyle(fontSize: 17, height: 1.6, color: AppColors.ink),
+          style: const TextStyle(
+            fontSize: _bodyFontSize,
+            height: 1.5,
+            color: AppColors.ink,
+          ),
         ),
       );
     }
@@ -72,7 +79,11 @@ class RecommendationView extends StatelessWidget {
           Expanded(
             child: Text(
               isHealthy ? 'Tanaman sehat. Cukup dirawat seperti biasa.' : 'Yang perlu segera dilakukan',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: color, height: 1.25),
+              style: const TextStyle(
+                fontSize: _sectionTitleFontSize,
+                fontWeight: FontWeight.w800,
+                height: 1.25,
+              ).copyWith(color: color),
             ),
           ),
         ],
@@ -97,7 +108,13 @@ class RecommendationView extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(meta.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                child: Text(
+                  meta.title,
+                  style: const TextStyle(
+                    fontSize: _sectionTitleFontSize,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
             ],
           ),
@@ -121,7 +138,12 @@ class RecommendationView extends StatelessWidget {
                   Expanded(
                     child: SelectableText(
                       steps[i],
-                      style: const TextStyle(fontSize: 17, height: 1.55, fontWeight: FontWeight.w500, color: AppColors.ink),
+                      style: const TextStyle(
+                        fontSize: _bodyFontSize,
+                        height: 1.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.ink,
+                      ),
                     ),
                   ),
                 ],
@@ -152,16 +174,46 @@ class RecommendationView extends StatelessWidget {
           ),
           child: ExpansionTile(
             tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            // Samakan tepi kiri isi dengan panel rekomendasi lain.
+            childrenPadding: const EdgeInsets.fromLTRB(42, 0, 16, 16),
             shape: const Border(),
             collapsedShape: const Border(),
-            leading: Icon(meta.icon, color: AppColors.green, size: 26),
-            title: Text(meta.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.ink)),
+            title: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Icon(meta.icon, color: AppColors.green, size: 23),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    meta.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: _sectionTitleFontSize,
+                      height: 1.2,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             expandedCrossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SelectableText(
-                s.body,
-                style: TextStyle(fontSize: isSource ? 14 : 16, height: 1.6, color: isSource ? AppColors.inkSoft : AppColors.ink),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SelectableText(
+                    s.body,
+                    textAlign: TextAlign.left,
+                    style: TextStyle(
+                      fontSize: _bodyFontSize,
+                      height: 1.5,
+                      color: isSource ? AppColors.inkSoft : AppColors.ink,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

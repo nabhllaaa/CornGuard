@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/api_services.dart';
+import '../models/disease_info.dart';
+import '../theme/app_theme.dart';
 
 class DetectionRecommendationScreen extends StatefulWidget {
   final XFile image;
@@ -22,10 +24,14 @@ class _DetectionRecommendationScreenState
     extends State<DetectionRecommendationScreen> {
   late Future<Map<String, dynamic>> _diagnosisFuture;
 
-  static const Color backgroundColor = Color(0xFFF7F3E9);
-  static const Color greenColor = Color(0xFF6B8E5A);
-  static const Color brownColor = Color(0xFF5A4635);
-  static const Color goldColor = Color(0xFFC4A66A);
+  void _goHome() {
+    Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+  }
+
+  static const Color backgroundColor = AppColors.background;
+  static const Color greenColor = AppColors.green;
+  static const Color brownColor = AppColors.inkSoft;
+  static const Color goldColor = AppColors.gold;
 
   @override
   void initState() {
@@ -252,7 +258,7 @@ class _DetectionRecommendationScreenState
   }
 
   Widget _buildResult(Map<String, dynamic> data) {
-    final disease = _readText(
+    final rawDisease = _readText(
       data,
       [
         'penyakit',
@@ -264,6 +270,7 @@ class _DetectionRecommendationScreenState
         'label',
       ],
     );
+    final disease = DiseaseInfo.of(rawDisease).name;
 
     final information = _readText(
       data,
@@ -299,7 +306,7 @@ class _DetectionRecommendationScreenState
                 disease,
                 style: const TextStyle(
                   color: greenColor,
-                  fontSize: 22,
+                  fontSize: 20,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -418,7 +425,7 @@ class _DetectionRecommendationScreenState
                     'Hasil Deteksi Penyakit Jagung',
                     style: TextStyle(
                       color: brownColor,
-                      fontSize: 22,
+                      fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -492,13 +499,13 @@ class _DetectionRecommendationScreenState
                   const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
-                    child: OutlinedButton.icon(
+                    child: FilledButton.icon(
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back),
-                      label: const Text('Kembali'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: brownColor,
-                        side: const BorderSide(color: goldColor),
+                      icon: const Icon(Icons.add_a_photo_outlined),
+                      label: const Text('Periksa foto lain'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: greenColor,
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.all(15),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -512,6 +519,36 @@ class _DetectionRecommendationScreenState
             );
           },
         ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: 1,
+        onDestinationSelected: (index) {
+          if (index == 0) _goHome();
+          if (index == 1) Navigator.pop(context);
+          if (index == 2) {
+            Navigator.pushNamedAndRemoveUntil(
+              context,
+              '/history',
+              (route) => route.isFirst,
+            );
+          }
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Beranda',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.photo_camera_outlined),
+            selectedIcon: Icon(Icons.photo_camera_rounded),
+            label: 'Diagnosis',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history_rounded),
+            label: 'Riwayat',
+          ),
+        ],
       ),
     );
   }

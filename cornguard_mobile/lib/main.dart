@@ -4,6 +4,7 @@ import 'package:cornguard_mobile/screens/register_screen.dart';
 import 'package:cornguard_mobile/screens/home_screen.dart';
 import 'package:cornguard_mobile/screens/camera_screen.dart';
 import 'package:cornguard_mobile/screens/history_screen.dart';
+import 'package:cornguard_mobile/screens/reference_screen.dart';
 import 'package:cornguard_mobile/services/api_services.dart';
 import 'package:cornguard_mobile/theme/app_theme.dart';
 
@@ -41,6 +42,7 @@ class MyApp extends StatelessWidget {
         '/home': (context) => const HomeScreen(),
         '/camera': (context) => const CameraScreen(),
         '/history': (context) => const HistoryScreen(),
+        '/referensi': (context) => const ReferenceScreen(),
       },
     );
   }
